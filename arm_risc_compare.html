@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARM Cortex vs RISC-V — A Hardware-to-Software Comparison</title>
+<style>
+  :root{
+    --bg:#0d1117;
+    --bg-panel:#161b22;
+    --bg-panel2:#1c2330;
+    --border:#2a323d;
+    --text:#c9d1d9;
+    --text-dim:#8b949e;
+    --accent-arm:#e2432b;      /* ARM red/orange */
+    --accent-riscv:#5b8def;    /* RISC-V blue  */
+    --accent-green:#3fb950;
+    --code-bg:#0a0e14;
+    --shadow:0 4px 14px rgba(0,0,0,.4);
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    line-height:1.65;
+  }
+  header.hero{
+    padding:70px 20px 50px;
+    text-align:center;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(226,67,43,.15), transparent 40%),
+      radial-gradient(circle at 80% 30%, rgba(91,141,239,.18), transparent 45%),
+      linear-gradient(180deg,#0b0f17,#0d1117 70%);
+    border-bottom:1px solid var(--border);
+  }
+  header.hero h1{
+    font-size:2.6rem;
+    margin:0 0 10px;
+    background:linear-gradient(90deg,var(--accent-arm),var(--accent-riscv));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  header.hero p{color:var(--text-dim);max-width:760px;margin:10px auto 0;font-size:1.05rem;}
+  .badges{margin-top:22px;display:flex;justify-content:center;gap:14px;flex-wrap:wrap;}
+  .badge{
+    padding:6px 14px;border-radius:20px;font-size:.85rem;font-weight:600;
+    border:1px solid var(--border);
+  }
+  .badge.arm{color:var(--accent-arm);border-color:var(--accent-arm);}
+  .badge.riscv{color:var(--accent-riscv);border-color:var(--accent-riscv);}
+
+  nav.toc{
+    max-width:1000px;margin:-25px auto 40px;background:var(--bg-panel);
+    border:1px solid var(--border);border-radius:12px;padding:20px 26px;
+    box-shadow:var(--shadow);
+  }
+  nav.toc h2{margin-top:0;font-size:1rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em;}
+  nav.toc ol{columns:2;gap:30px;padding-left:20px;margin:0;}
+  nav.toc li{margin-bottom:6px;}
+  nav.toc a{color:var(--accent-riscv,#79c0ff);text-decoration:none;}
+  nav.toc a:hover{text-decoration:underline;}
+
+  main{max-width:1000px;margin:0 auto;padding:0 20px 80px;}
+  section{margin:60px 0;}
+  section h2{
+    font-size:1.6rem;border-left:4px solid var(--accent-riscv);
+    padding-left:14px;margin-bottom:6px;
+  }
+  section h2 .num{color:var(--text-dim);font-weight:400;margin-right:8px;}
+  section > p.lead{color:var(--text-dim);margin-top:2px;}
+  h3{color:#e6edf3;margin-top:34px;}
+  h3.arm-h{border-bottom:2px solid var(--accent-arm);display:inline-block;padding-bottom:2px;}
+  h3.riscv-h{border-bottom:2px solid var(--accent-riscv);display:inline-block;padding-bottom:2px;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px;}
+  @media (max-width:760px){ .grid2{grid-template-columns:1fr;} nav.toc ol{columns:1;} }
+
+  .card{
+    background:var(--bg-panel);border:1px solid var(--border);border-radius:10px;
+    padding:18px 20px;margin:16px 0;
+  }
+  .card.arm{border-top:3px solid var(--accent-arm);}
+  .card.riscv{border-top:3px solid var(--accent-riscv);}
+
+  table{
+    width:100%;border-collapse:collapse;margin:18px 0;
+    background:var(--bg-panel);border-radius:8px;overflow:hidden;
+    font-size:.92rem;
+  }
+  th,td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;}
+  thead th{background:#1a2130;color:#e6edf3;}
+  tbody tr:hover{background:#1a2130;}
+  td.arm-col{border-left:2px solid var(--accent-arm);}
+  td.riscv-col{border-left:2px solid var(--accent-riscv);}
+
+  pre{
+    background:var(--code-bg);border:1px solid var(--border);border-radius:8px;
+    padding:16px 18px;overflow-x:auto;font-size:.87rem;line-height:1.5;
+  }
+  code{font-family:Consolas,"Cascadia Code",Menlo,monospace;}
+  p code, li code, td code{
+    background:#1c2330;padding:1px 6px;border-radius:4px;color:#ffa657;font-size:.88em;
+  }
+  .cmt{color:#6a9955;}
+  .kw{color:#c586c0;}
+  .str{color:#ce9178;}
+  .num-lit{color:#b5cea8;}
+  .fn{color:#dcdcaa;}
+  .type{color:#4ec9b0;}
+
+  figure{margin:24px 0;text-align:center;background:var(--bg-panel);border:1px solid var(--border);
+    border-radius:10px;padding:18px;}
+  figcaption{color:var(--text-dim);font-size:.85rem;margin-top:10px;text-align:left;}
+  img.diagram{max-width:100%;height:auto;border-radius:6px;border:1px solid var(--border);display:block;margin:0 auto;}
+  svg{max-width:100%;height:auto;}
+
+  .callout{
+    border-left:4px solid var(--accent-green);background:#12261a;padding:12px 18px;
+    border-radius:6px;margin:16px 0;font-size:.94rem;
+  }
+  .callout.warn{border-left-color:#d29922;background:#2a2110;}
+
+  footer{
+    text-align:center;color:var(--text-dim);padding:30px 20px;border-top:1px solid var(--border);
+    font-size:.85rem;
+  }
+  a.back{font-size:.8rem;color:var(--text-dim);text-decoration:none;}
+  a.back:hover{color:var(--accent-riscv);}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1>ARM Cortex vs RISC-V</h1>
+  <p>A hardware-to-software deep dive comparing two of the world's most important CPU instruction set architectures — from silicon pipelines and privilege levels to compiler toolchains and bare-metal C code.</p>
+  <div class="badges">
+    <span class="badge arm">ARM Cortex-M / Cortex-A / Cortex-R</span>
+    <span class="badge riscv">RISC-V RV32 / RV64 (I, M, A, F, D, C, V)</span>
+  </div>
+</header>
+
+<nav class="toc" id="top">
+  <h2>Table of Contents</h2>
+  <ol>
+    <li><a href="#history">1. History &amp; Philosophy</a></li>
+    <li><a href="#licensing">2. Licensing &amp; Ecosystem Model</a></li>
+    <li><a href="#isa">3. Instruction Set Architecture</a></li>
+    <li><a href="#registers">4. Register File &amp; Encoding</a></li>
+    <li><a href="#pipeline">5. Microarchitecture &amp; Pipelines</a></li>
+    <li><a href="#blockdiagrams">6. Functional Block Diagrams &amp; Hardware Analysis</a></li>
+    <li><a href="#privilege">7. Privilege Levels &amp; Exceptions</a></li>
+    <li><a href="#memory">8. Memory Model &amp; MMU</a></li>
+    <li><a href="#extensions">9. Extensions (SIMD, Vector, Security)</a></li>
+    <li><a href="#toolchain">10. Toolchains &amp; Software Stack</a></li>
+    <li><a href="#code">11. C Code Walkthrough</a></li>
+    <li><a href="#usecases">12. Real-World Use Cases</a></li>
+    <li><a href="#perfpower">13. Performance &amp; Power</a></li>
+    <li><a href="#conclusion">14. Conclusion &amp; Choosing Between Them</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<!-- 1. HISTORY -->
+<section id="history">
+  <h2><span class="num">1</span>History &amp; Philosophy</h2>
+  <p class="lead">Two very different origin stories that shaped two very different business models.</p>
+  <div class="grid2">
+    <div class="card arm">
+      <h3 class="arm-h">ARM (Acorn RISC Machine → Advanced RISC Machines)</h3>
+      <p>Born in 1985 at Acorn Computers in Cambridge, UK. ARM has always been a <strong>RISC (Reduced Instruction Set Computer)</strong> design, but the company's real innovation was the <em>business model</em>: ARM Holdings does not manufacture chips — it designs CPU cores and licenses the IP (or just the instruction set) to partners like Apple, Qualcomm, Samsung, NXP, and STMicroelectronics.</p>
+      <p>The <strong>Cortex</strong> brand (2004+) split the lineup into three profiles:</p>
+      <ul>
+        <li><strong>Cortex-M</strong> — microcontrollers (low power, deterministic, no MMU)</li>
+        <li><strong>Cortex-R</strong> — real-time (hard deadlines, e.g. automotive, storage controllers)</li>
+        <li><strong>Cortex-A</strong> — applications processors (smartphones, servers, run Linux/Android)</li>
+      </ul>
+    </div>
+    <div class="card riscv">
+      <h3 class="riscv-h">RISC-V (pronounced "risk-five")</h3>
+      <p>Started in 2010 at UC Berkeley as a teaching/research ISA. Unlike ARM, RISC-V is an <strong>open, royalty-free standard</strong> maintained by RISC-V International. Anyone can implement it in silicon without paying licensing fees for the ISA itself.</p>
+      <p>RISC-V was designed from scratch with modularity in mind: a tiny mandatory <strong>base integer ISA</strong> (RV32I / RV64I / RV128I) plus optional <strong>standard extensions</strong> that vendors mix and match:</p>
+      <ul>
+        <li><code>M</code> — integer multiply/divide</li>
+        <li><code>A</code> — atomics</li>
+        <li><code>F</code>/<code>D</code> — single/double precision float</li>
+        <li><code>C</code> — compressed 16-bit instructions</li>
+        <li><code>V</code> — vector processing</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout">
+    <strong>Key philosophical difference:</strong> ARM sells finely-tuned, verified, high-performance <em>core designs</em> as products. RISC-V sells a <em>specification</em> — anyone (SiFive, Alibaba's T-Head, Espressif, Western Digital, university labs) can build their own core implementation, open or closed source.
+  </div>
+</section>
+
+<!-- 2. LICENSING -->
+<section id="licensing">
+  <h2><span class="num">2</span>Licensing &amp; Ecosystem Model</h2>
+  <table>
+    <thead><tr><th>Aspect</th><th class="arm-col">ARM</th><th class="riscv-col">RISC-V</th></tr></thead>
+    <tbody>
+      <tr><td>ISA ownership</td><td class="arm-col">Proprietary — owned by Arm Ltd. (SoftBank)</td><td class="riscv-col">Open standard — governed by RISC-V International (nonprofit)</td></tr>
+      <tr><td>Cost to use ISA</td><td class="arm-col">Architecture license + per-core royalty, or fixed-price "Cortex" core license</td><td class="riscv-col">Free — no royalty to use the ISA itself</td></tr>
+      <tr><td>Who designs cores</td><td class="arm-col">Mostly Arm Ltd. (Cortex series); a few architecture licensees (Apple, Qualcomm Oryon)</td><td class="riscv-col">Many vendors: SiFive, T-Head, Andes, Western Digital, university/open-source cores (Rocket, BOOM, PicoRV32, CVA6)</td></tr>
+      <tr><td>Custom instructions</td><td class="arm-col">Not generally possible — fixed ISA</td><td class="riscv-col">Reserved opcode space explicitly set aside for custom extensions</td></tr>
+      <tr><td>Verification / compliance</td><td class="arm-col">Arm certifies its own cores; very mature validation suites</td><td class="riscv-col">RISC-V International provides compliance test suites; quality varies by vendor</td></tr>
+      <tr><td>Fragmentation risk</td><td class="arm-col">Low — few profiles, tightly controlled</td><td class="riscv-col">Higher — many optional extensions can create incompatible "flavors" if software isn't careful</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 3. ISA -->
+<section id="isa">
+  <h2><span class="num">3</span>Instruction Set Architecture</h2>
+  <p class="lead">Both are load/store RISC designs, but they diverge in instruction width, addressing modes, and how "extra" behavior is exposed.</p>
+
+  <figure>
+    <svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg">
+      <style>
+        .lbl{font:12px Consolas,monospace;fill:#c9d1d9;}
+        .hdr{font:14px sans-serif;font-weight:bold;fill:#e6edf3;}
+        .bit{stroke:#2a323d;fill:#1c2330;}
+      </style>
+      <text x="10" y="24" class="hdr">ARM64 (A64) — fixed 32-bit encoding</text>
+      <g transform="translate(10,34)">
+        <rect class="bit" x="0" y="0" width="80" height="30" style="fill:#3a1f1a;stroke:#e2432b"/>
+        <text x="40" y="20" text-anchor="middle" class="lbl">opcode</text>
+        <rect class="bit" x="80" y="0" width="200" height="30"/>
+        <text x="180" y="20" text-anchor="middle" class="lbl">operands / imm</text>
+        <rect class="bit" x="280" y="0" width="120" height="30"/>
+        <text x="340" y="20" text-anchor="middle" class="lbl">Rn / Rd</text>
+        <text x="410" y="20" class="lbl">← always 32 bits →</text>
+      </g>
+
+      <text x="10" y="100" class="hdr">ARM Thumb-2 — mixed 16 / 32-bit</text>
+      <g transform="translate(10,110)">
+        <rect class="bit" x="0" y="0" width="60" height="30" style="fill:#3a1f1a;stroke:#e2432b"/>
+        <text x="30" y="20" text-anchor="middle" class="lbl">16-bit</text>
+        <rect class="bit" x="70" y="0" width="30" height="30" style="fill:#3a1f1a;stroke:#e2432b"/>
+        <text x="85" y="20" text-anchor="middle" class="lbl" font-size="9">16</text>
+        <rect class="bit" x="110" y="0" width="30" height="30" style="fill:#3a1f1a;stroke:#e2432b"/>
+        <text x="125" y="20" text-anchor="middle" class="lbl" font-size="9">16</text>
+      </g>
+
+      <text x="10" y="176" class="hdr">RISC-V — 32-bit base, optional 16-bit "C" compressed</text>
+      <g transform="translate(10,186)">
+        <rect class="bit" x="0" y="0" width="20" height="30" style="fill:#101a30;stroke:#5b8def"/>
+        <text x="10" y="20" text-anchor="middle" class="lbl" font-size="9">C</text>
+        <rect class="bit" x="24" y="0" width="70" height="30" style="fill:#101a30;stroke:#5b8def"/>
+        <text x="59" y="20" text-anchor="middle" class="lbl" font-size="10">32-bit instr</text>
+        <rect class="bit" x="98" y="0" width="20" height="30" style="fill:#101a30;stroke:#5b8def"/>
+        <text x="108" y="20" text-anchor="middle" class="lbl" font-size="9">C</text>
+        <rect class="bit" x="122" y="0" width="20" height="30" style="fill:#101a30;stroke:#5b8def"/>
+        <text x="132" y="20" text-anchor="middle" class="lbl" font-size="9">C</text>
+      </g>
+    </svg>
+    <figcaption>Fig. 1 — ARM A64 is always 32-bit fixed width (simplifies decode). Thumb-2 mixes 16/32-bit for code density. RISC-V's base is 32-bit fixed, and the "C" extension freely mixes in 16-bit compressed instructions inline, achieving similar density without a separate ISA mode switch.</figcaption>
+  </figure>
+
+  <table>
+    <thead><tr><th>Property</th><th class="arm-col">ARM Cortex (A64 / AArch32)</th><th class="riscv-col">RISC-V (RV32/RV64)</th></tr></thead>
+    <tbody>
+      <tr><td>Design style</td><td class="arm-col">Load/store RISC, CISC-descended assembly conventions</td><td class="riscv-col">Load/store RISC, designed clean-sheet in 2010</td></tr>
+      <tr><td>Instruction width</td><td class="arm-col">32-bit fixed (A64); 16/32-bit Thumb-2 on 32-bit cores</td><td class="riscv-col">32-bit fixed base; 16-bit "C" compressed extension optional</td></tr>
+      <tr><td>Condition codes</td><td class="arm-col">Most AArch32 instructions can be conditionally executed (IT blocks); A64 reduced this</td><td class="riscv-col">No predicated execution; branches only</td></tr>
+      <tr><td>Addressing modes</td><td class="arm-col">Rich: pre/post-increment, register-shifted offsets</td><td class="riscv-col">Minimal: base + 12-bit signed immediate offset</td></tr>
+      <tr><td>Number of base instructions</td><td class="arm-col">~100s across profiles + many optional extensions</td><td class="riscv-col">~47 instructions in RV32I base — extremely small</td></tr>
+      <tr><td>Immediate encoding</td><td class="arm-col">Complex, several encodings per instruction class</td><td class="riscv-col">Simple sign-extended fields, consistent across formats (R/I/S/B/U/J)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 4. REGISTERS -->
+<section id="registers">
+  <h2><span class="num">4</span>Register File &amp; Encoding</h2>
+  <div class="grid2">
+    <figure>
+      <svg viewBox="0 0 300 340" xmlns="http://www.w3.org/2000/svg">
+        <text x="150" y="20" text-anchor="middle" font-size="14" fill="#e6edf3" font-weight="bold">ARM AArch64</text>
+        <g font-family="Consolas,monospace" font-size="11" fill="#c9d1d9">
+          <rect x="10" y="34" width="280" height="240" rx="6" style="fill:#1c2330;stroke:#e2432b"/>
+          <text x="150" y="52" text-anchor="middle">X0 – X17  general purpose / args</text>
+          <text x="150" y="72" text-anchor="middle">X18  platform register</text>
+          <text x="150" y="92" text-anchor="middle">X19 – X28  callee-saved</text>
+          <text x="150" y="112" text-anchor="middle">X29  frame pointer (FP)</text>
+          <text x="150" y="132" text-anchor="middle">X30  link register (LR)</text>
+          <text x="150" y="152" text-anchor="middle">SP  stack pointer</text>
+          <text x="150" y="172" text-anchor="middle">PC  program counter (not GP-addressable)</text>
+          <text x="150" y="196" text-anchor="middle" fill="#ffa657">V0–V31 (128-bit) NEON/FP registers</text>
+          <text x="150" y="220" text-anchor="middle">PSTATE  N Z C V flags</text>
+          <text x="150" y="250" text-anchor="middle" fill="#8b949e">31 GPRs total, Wn = 32-bit view of Xn</text>
+        </g>
+      </svg>
+      <figcaption>Fig. 2a — AArch64 has 31 general registers (X0–X30) plus SP; X30 doubles as the link register. Wn accesses the low 32 bits of Xn.</figcaption>
+    </figure>
+
+    <figure>
+      <svg viewBox="0 0 300 340" xmlns="http://www.w3.org/2000/svg">
+        <text x="150" y="20" text-anchor="middle" font-size="14" fill="#e6edf3" font-weight="bold">RISC-V RV32/RV64</text>
+        <g font-family="Consolas,monospace" font-size="11" fill="#c9d1d9">
+          <rect x="10" y="34" width="280" height="240" rx="6" style="fill:#101a30;stroke:#5b8def"/>
+          <text x="150" y="52" text-anchor="middle">x0 (zero)  hard-wired to 0</text>
+          <text x="150" y="72" text-anchor="middle">x1 (ra)  return address</text>
+          <text x="150" y="92" text-anchor="middle">x2 (sp)  stack pointer</text>
+          <text x="150" y="112" text-anchor="middle">x3 (gp) / x4 (tp)  global / thread pointer</text>
+          <text x="150" y="132" text-anchor="middle">x5–x7, x28–x31 (t0–t6)  temporaries</text>
+          <text x="150" y="152" text-anchor="middle">x8–x9, x18–x27 (s0–s11)  saved regs</text>
+          <text x="150" y="172" text-anchor="middle">x10–x17 (a0–a7)  args / return values</text>
+          <text x="150" y="196" text-anchor="middle" fill="#ffa657">f0–f31 (F/D ext) floating point regs</text>
+          <text x="150" y="220" text-anchor="middle">pc  program counter (not GP-addressable)</text>
+          <text x="150" y="250" text-anchor="middle" fill="#8b949e">32 GPRs, x0 always reads as 0 (used to synthesize NOP)</text>
+        </g>
+      </svg>
+      <figcaption>Fig. 2b — RISC-V has 32 integer registers, with x0 hard-wired to zero (a clever trick used to build pseudo-instructions like <code>nop</code> and <code>li</code>). ABI names (ra, sp, a0…) are a ubiquitous calling-convention overlay.</figcaption>
+    </figure>
+  </div>
+  <div class="callout">
+    <strong>Notable trick:</strong> Because <code>x0</code> always reads 0, RISC-V has no dedicated <code>MOV</code> or <code>NOP</code> opcode — <code>mv rd, rs</code> is really <code>addi rd, rs, 0</code>, and <code>nop</code> is <code>addi x0, x0, 0</code>. This is the "pseudo-instruction" philosophy: keep hardware simple, let the assembler provide convenience mnemonics.
+  </div>
+</section>
+
+<!-- 5. PIPELINE -->
+<section id="pipeline">
+  <h2><span class="num">5</span>Microarchitecture &amp; Pipelines</h2>
+  <p class="lead">The ISA is just the contract; the actual silicon (microarchitecture) is where performance is won or lost. Both ecosystems span everything from tiny 2-stage cores to deep out-of-order superscalar designs.</p>
+
+  <figure>
+    <svg viewBox="0 0 760 260" xmlns="http://www.w3.org/2000/svg">
+      <style>.st{font:12px sans-serif;fill:#fff;} .lb{font:13px sans-serif;fill:#e6edf3;font-weight:bold;}</style>
+      <text x="10" y="20" class="lb">Cortex-M0 (in-order, 3-stage) — typical microcontroller core</text>
+      <g transform="translate(10,30)">
+        <rect width="140" height="40" style="fill:#e2432b"/><text x="70" y="25" text-anchor="middle" class="st">FETCH</text>
+        <rect x="150" width="140" height="40" style="fill:#b23621"/><text x="220" y="25" text-anchor="middle" class="st">DECODE</text>
+        <rect x="300" width="140" height="40" style="fill:#7c261a"/><text x="370" y="25" text-anchor="middle" class="st">EXECUTE</text>
+      </g>
+
+      <text x="10" y="100" class="lb">RISC-V SiFive E31 / U54 (in-order, 5/8-stage) — embedded &amp; Linux-capable cores</text>
+      <g transform="translate(10,110)">
+        <rect width="110" height="40" style="fill:#5b8def"/><text x="55" y="25" text-anchor="middle" class="st">FETCH</text>
+        <rect x="115" width="110" height="40" style="fill:#4a72c7"/><text x="170" y="25" text-anchor="middle" class="st">DECODE</text>
+        <rect x="230" width="110" height="40" style="fill:#3a5aa0"/><text x="285" y="25" text-anchor="middle" class="st">EXECUTE</text>
+        <rect x="345" width="110" height="40" style="fill:#2c447d"/><text x="400" y="25" text-anchor="middle" class="st">MEMORY</text>
+        <rect x="460" width="110" height="40" style="fill:#1e2f57"/><text x="515" y="25" text-anchor="middle" class="st">WRITEBACK</text>
+      </g>
+
+      <text x="10" y="180" class="lb">Cortex-A78 / RISC-V BOOM (out-of-order superscalar, 10-13+ stage, multiple issue)</text>
+      <g transform="translate(10,190)">
+        <rect width="90" height="40" style="fill:#8957e5"/><text x="45" y="25" text-anchor="middle" class="st">FETCH</text>
+        <rect x="95" width="90" height="40" style="fill:#7a4bcf"/><text x="140" y="25" text-anchor="middle" class="st">DECODE</text>
+        <rect x="190" width="90" height="40" style="fill:#6b3fb8"/><text x="235" y="25" text-anchor="middle" class="st">RENAME</text>
+        <rect x="285" width="90" height="40" style="fill:#5c33a1"/><text x="330" y="25" text-anchor="middle" class="st">DISPATCH</text>
+        <rect x="380" width="140" height="40" style="fill:#4d278a"/><text x="450" y="20" text-anchor="middle" class="st">EXECUTE</text><text x="450" y="34" text-anchor="middle" class="st" font-size="9">(multiple ALUs, out-of-order)</text>
+        <rect x="525" width="90" height="40" style="fill:#3e1c73"/><text x="570" y="25" text-anchor="middle" class="st">RETIRE</text>
+      </g>
+    </svg>
+    <figcaption>Fig. 3 — Both ecosystems scale from ultra-simple in-order pipelines to deep out-of-order superscalar designs. The <em>ISA</em> doesn't dictate this — Cortex-M/A and RISC-V both range from 2-stage microcontroller cores to 10+ stage application cores (e.g. Cortex-A78, or open-source RISC-V BOOM / commercial cores like SiFive P870).</figcaption>
+  </figure>
+
+  <table>
+    <thead><tr><th>Example core</th><th class="arm-col">ARM equivalent</th><th class="riscv-col">RISC-V equivalent</th></tr></thead>
+    <tbody>
+      <tr><td>Tiny microcontroller</td><td class="arm-col">Cortex-M0/M0+ (2-3 stage, in-order)</td><td class="riscv-col">SiFive E2 series / PicoRV32 (2-3 stage)</td></tr>
+      <tr><td>Mainstream MCU</td><td class="arm-col">Cortex-M4/M7 (DSP, optional FPU)</td><td class="riscv-col">SiFive E3x, GD32V, ESP32-C3</td></tr>
+      <tr><td>Real-time / lockstep</td><td class="arm-col">Cortex-R5/R52 (dual-core lockstep)</td><td class="riscv-col">Various vendor safety cores (e.g. Andes N25 lockstep variants)</td></tr>
+      <tr><td>Linux-capable applications core</td><td class="arm-col">Cortex-A53/A55/A78/X-series (in-order → OoO)</td><td class="riscv-col">SiFive U54/U74/P550/P870, T-Head C910</td></tr>
+      <tr><td>Server-class</td><td class="arm-col">Neoverse N/V series (AWS Graviton, Ampere Altra)</td><td class="riscv-col">Emerging (Ventana Veyron, SiFive Performance line)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 6. BLOCK DIAGRAMS -->
+<section id="blockdiagrams">
+  <h2><span class="num">6</span>Functional Block Diagrams &amp; Hardware Analysis</h2>
+  <p class="lead">Comparing the full-chip system topology of an ARM Cortex-M microcontroller with the internal datapath clusters of an extensible RISC-V core.</p>
+
+  <figure>
+    <img src="arm_m.jpg" alt="Logical Block Diagram: Functional Components of an ST Arm Cortex-M3 MCU" class="diagram">
+    <figcaption>Fig. 4a — <strong>Complete SoC View (ST Arm® Cortex®-M3 MCU):</strong> Shows the entire microcontroller chip topology. The Cortex-M3 CPU core (with integrated NVIC and optional MPU) connects via a central AHB/APB bus matrix to Flash, SRAM, DMA, system clocks/power controls, and peripheral clusters (Timers, ADC/DAC, UART/SPI/I2C, USB/CAN, GPIO).</figcaption>
+  </figure>
+
+  <figure>
+    <img src="risc_v.jpg" alt="RISC-V Core: Functional Component Logical Block Diagram" class="diagram">
+    <figcaption>Fig. 4b — <strong>Internal Core Microarchitecture View (RISC-V Core):</strong> Shows the microarchitecture datapath inside an extensible RISC-V core. It details the Instruction Management Cluster (Prefetch Buffer, Hardware Loops), Decode &amp; Control Cluster, Register/CSR storage, execution clusters (ALU/DIV, DSP Mult/MAC, Vector Dot-product), and the Load/Store Unit (LSU) interfacing with Tightly Coupled Data Memory (TCDM).</figcaption>
+  </figure>
+
+  <h3>6.1 In-Depth Breakdown of the Block Diagrams</h3>
+  <div class="grid2">
+    <div class="card arm">
+      <h3 class="arm-h">ARM Cortex-M3 SoC Architecture</h3>
+      <p>The diagram represents a turnkey <strong>Microcontroller Unit (MCU)</strong> ecosystem, typical of commercial devices like STMicroelectronics' STM32F1/L1 families:</p>
+      <ul>
+        <li><strong>Tightly Coupled Core IP:</strong> The core houses the 32-bit Thumb-2 execution engine, an optional Memory Protection Unit (MPU) for task isolation, and the <strong>Nested Vectored Interrupt Controller (NVIC)</strong> which handles low-latency hardware interrupt preemption and tail-chaining.</li>
+        <li><strong>Interconnect &amp; Bus Hierarchy:</strong> Uses an <strong>AHB/APB System Bus Matrix</strong> under a Harvard-style architecture, allowing concurrent instruction fetch and data read/write from Flash and SRAM.</li>
+        <li><strong>Peripheral &amp; DMA Subsystems:</strong> Dedicated autonomous Direct Memory Access (DMA) offloads data transfers between peripherals (UART, SPI, ADC, CAN, USB) and SRAM without loading the CPU pipeline.</li>
+        <li><strong>System Services &amp; Debug:</strong> Hardware-level clock distribution (PLLs, oscillators), voltage regulators, power domains, watchdog timers, and standardized ARM CoreSight (SWD/JTAG) debug logic.</li>
+      </ul>
+    </div>
+
+    <div class="card riscv">
+      <h3 class="riscv-h">Extensible RISC-V Core Microarchitecture</h3>
+      <p>The diagram provides an intimate look into the <strong>internal processor datapath</strong> (typical of research/commercial DSP-oriented cores like PULP / CV32E40P):</p>
+      <ul>
+        <li><strong>Instruction Management Cluster:</strong> Contains a 128-bit wide prefetch buffer from the instruction cache and an integrated <strong>hardware loop (hwloop)</strong> controller for zero-overhead loop branches.</li>
+        <li><strong>Decode &amp; Core Control:</strong> Houses the main instruction decoder, core controller state machine, and a dedicated hardware debug unit interfaced to the debug bus.</li>
+        <li><strong>Storage &amp; Multi-Port Register File:</strong> Features a General Purpose Register (GPR) file with multiple read/write ports (DA, DC, DIA, DIB) and a separate Control and Status Register (CSR) file.</li>
+        <li><strong>Modular Execution Cluster:</strong> Divides computational execution into discrete parallel units: standard Integer ALU &amp; Divider (RV32I/M), DSP Mult/MAC, and a specialized Vector Dot-Product unit for DSP/AI acceleration.</li>
+        <li><strong>Memory Interface (LSU &amp; TCDM):</strong> A specialized Load/Store Unit connects directly to Tightly Coupled Data Memory (TCDM) via low-latency logarithmic interconnects.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>6.2 Architectural Comparison: System-Level SoC vs. Extensible Core IP</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Design Aspect</th>
+        <th class="arm-col">ST ARM Cortex-M3 (Full MCU SoC)</th>
+        <th class="riscv-col">Extensible RISC-V (Core Microarchitecture)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Scope &amp; Level of Abstraction</strong></td>
+        <td class="arm-col"><strong>System-on-Chip level:</strong> Focuses on complete chip interconnects, memory mapping, clock trees, power rails, and IO pinouts.</td>
+        <td class="riscv-col"><strong>Microarchitectural datapath level:</strong> Focuses on pipeline stage clustering, register porting, execution units, and ALU routing.</td>
+      </tr>
+      <tr>
+        <td><strong>Bus Infrastructure &amp; Interconnect</strong></td>
+        <td class="arm-col">Industry-standard <strong>AMBA (AHB/APB) Bus Matrix</strong> bridging high-speed CPU memory with lower-power peripheral buses.</td>
+        <td class="riscv-col">Dedicated internal <strong>Instruction, GPR Read, Control, and Write-Back buses</strong>, interfacing with Tightly Coupled Data Memory (TCDM).</td>
+      </tr>
+      <tr>
+        <td><strong>Interrupt &amp; Event Handling</strong></td>
+        <td class="arm-col"><strong>Standardized NVIC</strong> integrated directly into the core, offering hardware-vectored exception handling and deterministic tail-chaining.</td>
+        <td class="riscv-col"><strong>CSR-driven trap mechanism</strong> (via <code>mtvec</code>/<code>mcause</code>) or customizable vendor controllers (CLIC/PLIC/event units).</td>
+      </tr>
+      <tr>
+        <td><strong>Hardware Acceleration &amp; DSP</strong></td>
+        <td class="arm-col">Fixed silicon capabilities defined by the ARM profile (e.g., fixed Cortex-M3 ALU, upgrading requires moving to Cortex-M4/M7 for DSP/FPU).</td>
+        <td class="riscv-col">Modular execution units: developers can seamlessly bolt on <strong>hwloops, DSP MACs, or Vector Dot-Product units</strong> via custom opcodes.</td>
+      </tr>
+      <tr>
+        <td><strong>Primary Use &amp; Engineering Value</strong></td>
+        <td class="arm-col">Enables board-level hardware designers and firmware engineers to build complete commercial products with proven software stacks.</td>
+        <td class="riscv-col">Enables ASIC/FPGA digital designers and computer architects to customize instruction sets, optimize timing closure, and tune silicon PPA.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 7. PRIVILEGE -->
+<section id="privilege">
+  <h2><span class="num">7</span>Privilege Levels &amp; Exceptions</h2>
+  <figure>
+    <svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg">
+      <style>.pt{font:12px sans-serif;fill:#fff;} .ph{font:13px sans-serif;fill:#e6edf3;font-weight:bold;}</style>
+      <text x="190" y="20" text-anchor="middle" class="ph">ARM Exception Levels</text>
+      <rect x="60" y="30" width="260" height="34" style="fill:#7c261a"/><text x="190" y="52" text-anchor="middle" class="pt">EL0 — Applications (user mode)</text>
+      <rect x="60" y="68" width="260" height="34" style="fill:#a53222"/><text x="190" y="90" text-anchor="middle" class="pt">EL1 — OS Kernel</text>
+      <rect x="60" y="106" width="260" height="34" style="fill:#c93b28"/><text x="190" y="128" text-anchor="middle" class="pt">EL2 — Hypervisor</text>
+      <rect x="60" y="144" width="260" height="34" style="fill:#e2432b"/><text x="190" y="166" text-anchor="middle" class="pt">EL3 — Secure Monitor (TrustZone)</text>
+
+      <text x="570" y="20" text-anchor="middle" class="ph">RISC-V Privilege Modes</text>
+      <rect x="440" y="30" width="260" height="34" style="fill:#1e2f57"/><text x="570" y="52" text-anchor="middle" class="pt">U — User mode</text>
+      <rect x="440" y="68" width="260" height="34" style="fill:#2c447d"/><text x="570" y="90" text-anchor="middle" class="pt">S — Supervisor (OS kernel)</text>
+      <rect x="440" y="106" width="260" height="34" style="fill:#3a5aa0"/><text x="570" y="128" text-anchor="middle" class="pt">H — Hypervisor extension (optional)</text>
+      <rect x="440" y="144" width="260" height="34" style="fill:#5b8def"/><text x="570" y="166" text-anchor="middle" class="pt">M — Machine mode (always present, most trusted)</text>
+    </svg>
+    <figcaption>Fig. 5 — ARM's 4 Exception Levels (EL0–EL3) map roughly to RISC-V's privilege modes (U/S/H/M), but the direction of trust in RISC-V is inverted: Machine mode (M) is mandatory and most privileged, and it is the very first mode the CPU boots into after reset — whereas ARM boots into EL3 (or EL1 on simpler implementations) and Secure Monitor logically sits "above" the OS.</figcaption>
+  </figure>
+
+  <table>
+    <thead><tr><th>Concept</th><th class="arm-col">ARM</th><th class="riscv-col">RISC-V</th></tr></thead>
+    <tbody>
+      <tr><td>Reset entry point</td><td class="arm-col">Vector table at fixed offset (Cortex-M) or highest EL implemented (Cortex-A)</td><td class="riscv-col">Always boots in Machine mode (M-mode), PC = implementation-defined reset vector (often 0x1000/0x80000000)</td></tr>
+      <tr><td>Trap/exception vector</td><td class="arm-col">Vector Table Offset Register (VTOR) on Cortex-M; VBAR_ELx on Cortex-A</td><td class="riscv-col"><code>mtvec</code> (machine trap vector), <code>stvec</code> (supervisor)</td></tr>
+      <tr><td>Secure world isolation</td><td class="arm-col">TrustZone — hardware-enforced Secure/Non-secure worlds at EL3/S-EL1</td><td class="riscv-col">PMP (Physical Memory Protection) regions + optional Smepmp / multiple M-mode "domains"</td></tr>
+      <tr><td>Interrupt controller</td><td class="arm-col">NVIC (Cortex-M) or GIC (Cortex-A) — standardized, tightly specified</td><td class="riscv-col">PLIC (Platform-Level Interrupt Controller) — standard but more loosely specified; CLIC as newer alternative</td></tr>
+      <tr><td>Virtualization</td><td class="arm-col">EL2 with Stage-2 translation, VHE (Virtualization Host Extensions)</td><td class="riscv-col">Hypervisor (H) extension with two-stage translation (similar concept, newer/ratified 2021)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 8. MEMORY -->
+<section id="memory">
+  <h2><span class="num">8</span>Memory Model &amp; MMU</h2>
+  <table>
+    <thead><tr><th>Feature</th><th class="arm-col">ARM Cortex</th><th class="riscv-col">RISC-V</th></tr></thead>
+    <tbody>
+      <tr><td>MPU (no-MMU protection)</td><td class="arm-col">Optional MPU on Cortex-M (up to 16 regions)</td><td class="riscv-col">PMP — up to 16/64 regions, configurable per privilege mode</td></tr>
+      <tr><td>Full MMU / virtual memory</td><td class="arm-col">Cortex-A: VMSAv8-A, multi-level page tables, ASIDs, TLBs</td><td class="riscv-col">Sv32 / Sv39 / Sv48 / Sv57 page table schemes, ASIDs via <code>satp</code></td></tr>
+      <tr><td>Memory ordering</td><td class="arm-col">Weakly-ordered by default; explicit barriers (<code>DMB</code>, <code>DSB</code>, <code>ISB</code>)</td><td class="riscv-col">Weakly-ordered (RVWMO); <code>fence</code> instruction family for ordering</td></tr>
+      <tr><td>Cache management</td><td class="arm-col">Explicit cache maintenance instructions (clean/invalidate by VA/set-way)</td><td class="riscv-col">Cache management ops standardized later (Zicbom/Zicbop extensions)</td></tr>
+      <tr><td>Atomics</td><td class="arm-col">LDREX/STREX (exclusive monitor) or LSE atomics (CAS, swap) on newer cores</td><td class="riscv-col"><code>A</code> extension: load-reserved/store-conditional (<code>lr</code>/<code>sc</code>) + AMOs (atomic memory ops)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 9. EXTENSIONS -->
+<section id="extensions">
+  <h2><span class="num">9</span>Extensions: SIMD, Vector &amp; Security</h2>
+  <table>
+    <thead><tr><th>Capability</th><th class="arm-col">ARM</th><th class="riscv-col">RISC-V</th></tr></thead>
+    <tbody>
+      <tr><td>Code density (compressed instr.)</td><td class="arm-col">Thumb / Thumb-2 (16-bit / mixed)</td><td class="riscv-col"><code>C</code> extension (16-bit compressed, mixed inline with 32-bit)</td></tr>
+      <tr><td>Fixed-width SIMD</td><td class="arm-col">NEON (128-bit)</td><td class="riscv-col">"P" packed-SIMD extension (ratified later, less common)</td></tr>
+      <tr><td>Scalable vector</td><td class="arm-col">SVE / SVE2 (scalable up to 2048-bit, vector-length agnostic code)</td><td class="riscv-col"><code>V</code> vector extension (scalable, similar VLA philosophy)</td></tr>
+      <tr><td>Trusted execution</td><td class="arm-col">TrustZone (EL3 secure monitor, widely deployed)</td><td class="riscv-col">PMP-based isolation, Keystone / MultiZone frameworks (less standardized, newer)</td></tr>
+      <tr><td>Pointer/memory safety</td><td class="arm-col">Pointer Authentication (PAC), Memory Tagging Extension (MTE)</td><td class="riscv-col">Zisslpcfi (shadow stack / CFI), CHERI-RISC-V research extension</td></tr>
+      <tr><td>Crypto acceleration</td><td class="arm-col">Cryptographic Extension (AES, SHA)</td><td class="riscv-col">Scalar Crypto extension (Zk*) — AES, SHA, entropy source</td></tr>
+      <tr><td>Bit manipulation</td><td class="arm-col">Built into base ISA (e.g. <code>CLZ</code>, <code>RBIT</code>)</td><td class="riscv-col"><code>B</code> / Zba/Zbb/Zbs bit-manipulation extension</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn">
+    <strong>Fragmentation trade-off:</strong> RISC-V's à-la-carte extension model means two RV64GC chips can still behave subtly differently if vendor-specific custom extensions are used. ARM's tighter control avoids this but limits customization — architecture licensees (Apple, Qualcomm's Oryon) are rare and expensive to obtain.
+  </div>
+</section>
+
+<!-- 10. TOOLCHAIN -->
+<section id="toolchain">
+  <h2><span class="num">10</span>Toolchains &amp; Software Stack</h2>
+  <table>
+    <thead><tr><th></th><th class="arm-col">ARM</th><th class="riscv-col">RISC-V</th></tr></thead>
+    <tbody>
+      <tr><td>GCC target triple</td><td class="arm-col"><code>arm-none-eabi-gcc</code> (bare metal), <code>aarch64-linux-gnu-gcc</code></td><td class="riscv-col"><code>riscv32-unknown-elf-gcc</code>, <code>riscv64-linux-gnu-gcc</code></td></tr>
+      <tr><td>LLVM/Clang</td><td class="arm-col"><code>--target=arm-none-eabi</code> / <code>aarch64-linux-gnu</code></td><td class="riscv-col"><code>--target=riscv32-unknown-elf</code> / <code>riscv64-unknown-elf</code></td></tr>
+      <tr><td>ABI naming</td><td class="arm-col">AAPCS / AAPCS64</td><td class="riscv-col">ILP32 / LP64 (with D/F float variants: ilp32d, lp64d, etc.)</td></tr>
+      <tr><td>Bare-metal SDKs</td><td class="arm-col">CMSIS (Cortex-M), vendor HALs (STM32Cube, NXP MCUXpresso)</td><td class="riscv-col">Vendor SDKs (ESP-IDF for ESP32-C3, SiFive Freedom Metal), Zephyr HAL</td></tr>
+      <tr><td>RTOS support</td><td class="arm-col">FreeRTOS, Zephyr, mbed OS, ThreadX — mature, first-class</td><td class="riscv-col">FreeRTOS, Zephyr — first-class support, growing fast</td></tr>
+      <tr><td>Linux support</td><td class="arm-col">Mainline kernel support since early days; Android/Debian/Ubuntu images widely available</td><td class="riscv-col">Mainlined in Linux kernel (2017+); Debian/Fedora/Ubuntu ports active</td></tr>
+      <tr><td>Debugging</td><td class="arm-col">CoreSight (ETM/ITM trace), SWD/JTAG, OpenOCD, Segger J-Link</td><td class="riscv-col">JTAG debug spec standardized by RISC-V, OpenOCD support, Segger J-Link support</td></tr>
+      <tr><td>Simulators</td><td class="arm-col">QEMU (arm/aarch64), Arm Fixed Virtual Platforms (FVP)</td><td class="riscv-col">QEMU (riscv32/riscv64), Spike (reference ISA simulator), Renode</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 11. CODE -->
+<section id="code">
+  <h2><span class="num">11</span>C Code Walkthrough</h2>
+  <p class="lead">The same conceptual firmware tasks, shown for both architectures: startup/vector table, reading a cycle counter via inline assembly, and a minimal interrupt handler.</p>
+
+  <h3>11.1 Startup code &amp; vector table</h3>
+  <div class="grid2">
+    <div>
+      <h4 class="arm-h" style="border-bottom:2px solid var(--accent-arm);display:inline-block;">Cortex-M (CMSIS-style)</h4>
+<pre><code><span class="cmt">// startup_armcm.c — minimal Cortex-M vector table</span>
+<span class="kw">typedef</span> <span class="kw">void</span> (*isr_t)(<span class="kw">void</span>);
+
+<span class="kw">extern</span> <span class="kw">unsigned</span> <span class="kw">long</span> _estack;   <span class="cmt">// linker symbol: top of stack</span>
+<span class="kw">void</span> <span class="fn">Reset_Handler</span>(<span class="kw">void</span>);
+<span class="kw">void</span> <span class="fn">Default_Handler</span>(<span class="kw">void</span>);
+
+<span class="cmt">// Placed at address 0x00000000 via linker script</span>
+__attribute__((section(<span class="str">".isr_vector"</span>)))
+<span class="kw">const</span> isr_t vector_table[] = {
+    (isr_t)&amp;_estack,      <span class="cmt">// [0]  initial stack pointer</span>
+    Reset_Handler,        <span class="cmt">// [1]  reset</span>
+    Default_Handler,      <span class="cmt">// [2]  NMI</span>
+    Default_Handler,      <span class="cmt">// [3]  HardFault</span>
+    <span class="cmt">// ... more exception/IRQ entries ...</span>
+};
+
+<span class="kw">void</span> <span class="fn">Reset_Handler</span>(<span class="kw">void</span>) {
+    <span class="cmt">// copy .data from flash to RAM, zero .bss (not shown)</span>
+    <span class="kw">extern</span> <span class="kw">int</span> <span class="fn">main</span>(<span class="kw">void</span>);
+    main();
+    <span class="kw">while</span> (<span class="num-lit">1</span>) { <span class="cmt">/* trap if main() returns */</span> }
+}
+</code></pre>
+    </div>
+    <div>
+      <h4 class="riscv-h" style="border-bottom:2px solid var(--accent-riscv);display:inline-block;">RISC-V (M-mode bare metal)</h4>
+<pre><code><span class="cmt">// startup_riscv.c — minimal RISC-V machine-mode entry</span>
+<span class="kw">extern</span> <span class="kw">unsigned</span> <span class="kw">long</span> _estack;
+
+<span class="kw">void</span> <span class="fn">trap_handler</span>(<span class="kw">void</span>) __attribute__((interrupt));
+
+<span class="kw">void</span> <span class="fn">_start</span>(<span class="kw">void</span>) __attribute__((naked, section(<span class="str">".init"</span>)));
+<span class="kw">void</span> <span class="fn">_start</span>(<span class="kw">void</span>) {
+    __asm__ <span class="kw">volatile</span>(
+        <span class="str">"la sp, _estack   \n"</span>   <span class="cmt">// set up stack pointer</span>
+        <span class="str">"la t0, trap_handler \n"</span>
+        <span class="str">"csrw mtvec, t0   \n"</span>   <span class="cmt">// install trap vector (mtvec CSR)</span>
+        <span class="str">"call main        \n"</span>
+        <span class="str">"1: j 1b          \n"</span>   <span class="cmt">// trap if main() returns</span>
+    );
+}
+
+<span class="kw">void</span> <span class="fn">trap_handler</span>(<span class="kw">void</span>) {
+    <span class="cmt">// read mcause CSR to see what happened</span>
+    <span class="kw">unsigned</span> <span class="kw">long</span> cause;
+    __asm__ <span class="kw">volatile</span>(<span class="str">"csrr %0, mcause"</span> : <span class="str">"=r"</span>(cause));
+    <span class="cmt">// dispatch based on cause ...</span>
+}
+</code></pre>
+    </div>
+  </div>
+  <div class="callout">
+    ARM's vector table is a hardware-fetched array of function pointers at a fixed memory address (position set by <code>VTOR</code>). RISC-V has <em>no hardware vector table by default</em> — on a trap, the core just jumps to the single address in the <code>mtvec</code> CSR, and software decodes the cause from the <code>mcause</code> CSR (unless the vendor implements the optional vectored <code>mtvec</code> mode, which computes <code>base + 4*cause</code>).
+  </div>
+
+  <h3>11.2 Reading a cycle counter (inline assembly)</h3>
+  <div class="grid2">
+    <div>
+      <h4 class="arm-h" style="border-bottom:2px solid var(--accent-arm);display:inline-block;">ARM (AArch64, using PMU cycle counter)</h4>
+<pre><code><span class="kw">static</span> <span class="kw">inline</span> <span class="kw">unsigned</span> <span class="kw">long</span> <span class="fn">read_cycles</span>(<span class="kw">void</span>) {
+    <span class="kw">unsigned</span> <span class="kw">long</span> val;
+    __asm__ <span class="kw">volatile</span>(<span class="str">"mrs %0, pmccntr_el0"</span>
+                     : <span class="str">"=r"</span>(val));
+    <span class="kw">return</span> val;
+}
+
+<span class="kw">int</span> <span class="fn">main</span>(<span class="kw">void</span>) {
+    <span class="kw">unsigned</span> <span class="kw">long</span> t0 = read_cycles();
+    <span class="cmt">// ... work ...</span>
+    <span class="kw">unsigned</span> <span class="kw">long</span> t1 = read_cycles();
+    <span class="kw">unsigned</span> <span class="kw">long</span> elapsed = t1 - t0;
+    <span class="kw">return</span> (<span class="kw">int</span>)elapsed;
+}
+</code></pre>
+    </div>
+    <div>
+      <h4 class="riscv-h" style="border-bottom:2px solid var(--accent-riscv);display:inline-block;">RISC-V (any privilege mode, <code>rdcycle</code>)</h4>
+<pre><code><span class="kw">static</span> <span class="kw">inline</span> <span class="kw">unsigned</span> <span class="kw">long</span> <span class="fn">read_cycles</span>(<span class="kw">void</span>) {
+    <span class="kw">unsigned</span> <span class="kw">long</span> val;
+    __asm__ <span class="kw">volatile</span>(<span class="str">"rdcycle %0"</span>
+                     : <span class="str">"=r"</span>(val));
+    <span class="kw">return</span> val;
+}
+
+<span class="kw">int</span> <span class="fn">main</span>(<span class="kw">void</span>) {
+    <span class="kw">unsigned</span> <span class="kw">long</span> t0 = read_cycles();
+    <span class="cmt">// ... work ...</span>
+    <span class="kw">unsigned</span> <span class="kw">long</span> t1 = read_cycles();
+    <span class="kw">unsigned</span> <span class="kw">long</span> elapsed = t1 - t0;
+    <span class="kw">return</span> (<span class="kw">int</span>)elapsed;
+}
+</code></pre>
+    </div>
+  </div>
+
+  <h3>11.3 Same C function, two disassemblies</h3>
+  <p>Consider this trivial C function:</p>
+<pre><code><span class="kw">int</span> <span class="fn">add3</span>(<span class="kw">int</span> a, <span class="kw">int</span> b, <span class="kw">int</span> c) {
+    <span class="kw">return</span> a + b + c;
+}
+</code></pre>
+  <div class="grid2">
+    <div>
+      <h4 class="arm-h" style="border-bottom:2px solid var(--accent-arm);display:inline-block;">AArch64 (GCC -O2, illustrative)</h4>
+<pre><code>add3:
+    add   w0, w0, w1   <span class="cmt">// a + b -> w0</span>
+    add   w0, w0, w2   <span class="cmt">// (a+b) + c -> w0</span>
+    ret                <span class="cmt">// return via X30 (LR)</span>
+</code></pre>
+      <p style="font-size:.85rem;color:var(--text-dim);">Args arrive in W0/W1/W2 per AAPCS64; result returned in W0.</p>
+    </div>
+    <div>
+      <h4 class="riscv-h" style="border-bottom:2px solid var(--accent-riscv);display:inline-block;">RV64 (GCC -O2, illustrative)</h4>
+<pre><code>add3:
+    add   a0, a0, a1   <span class="cmt"># a + b -> a0</span>
+    add   a0, a0, a2   <span class="cmt"># (a+b) + c -> a0</span>
+    ret                <span class="cmt"># pseudo-instr for: jalr x0, ra, 0</span>
+</code></pre>
+      <p style="font-size:.85rem;color:var(--text-dim);">Args arrive in a0/a1/a2 (x10-x12); result returned in a0. <code>ret</code> is a pseudo-op for <code>jalr x0, 0(ra)</code>.</p>
+    </div>
+  </div>
+  <div class="callout">
+    For such simple integer code the output is nearly identical in spirit — this illustrates that at the "everyday C code" level, the two architectures are more similar than different. The real divergence shows up in system-level code: boot sequences, interrupt/exception handling, atomics, and vector/SIMD-heavy loops.
+  </div>
+
+  <h3>11.4 Minimal interrupt-safe atomic increment</h3>
+  <div class="grid2">
+    <div>
+      <h4 class="arm-h" style="border-bottom:2px solid var(--accent-arm);display:inline-block;">ARM (LDREX/STREX exclusive)</h4>
+<pre><code><span class="kw">void</span> <span class="fn">atomic_inc</span>(<span class="kw">volatile</span> <span class="kw">int</span> *counter) {
+    <span class="kw">int</span> tmp, result;
+    __asm__ <span class="kw">volatile</span>(
+        <span class="str">"1: ldrex %0, [%2]   \n"</span>
+        <span class="str">"   add   %0, %0, #1 \n"</span>
+        <span class="str">"   strex %1, %0, [%2]\n"</span>
+        <span class="str">"   cmp   %1, #0      \n"</span>
+        <span class="str">"   bne   1b          \n"</span>
+        : <span class="str">"=&amp;r"</span>(tmp), <span class="str">"=&amp;r"</span>(result)
+        : <span class="str">"r"</span>(counter)
+        : <span class="str">"cc"</span>, <span class="str">"memory"</span>);
+}
+</code></pre>
+    </div>
+    <div>
+      <h4 class="riscv-h" style="border-bottom:2px solid var(--accent-riscv);display:inline-block;">RISC-V (AMO — atomic memory operation)</h4>
+<pre><code><span class="kw">void</span> <span class="fn">atomic_inc</span>(<span class="kw">volatile</span> <span class="kw">int</span> *counter) {
+    __asm__ <span class="kw">volatile</span>(
+        <span class="str">"amoadd.w zero, %1, (%0)"</span>
+        : <span class="cmt">/* no C output */</span>
+        : <span class="str">"r"</span>(counter), <span class="str">"r"</span>(<span class="num-lit">1</span>)
+        : <span class="str">"memory"</span>);
+}
+</code></pre>
+      <p style="font-size:.85rem;color:var(--text-dim);">RISC-V's <code>A</code> extension provides single-instruction atomic read-modify-write (<code>amoadd</code>, <code>amoswap</code>, <code>amoor</code>, ...) in addition to LR/SC, whereas classic ARM relies on the LDREX/STREX retry loop (ARMv8.1 added LSE atomics like <code>LDADD</code> for single-instruction atomics too).</p>
+    </div>
+  </div>
+</section>
+
+<!-- 12. USE CASES -->
+<section id="usecases">
+  <h2><span class="num">12</span>Real-World Use Cases</h2>
+  <table>
+    <thead><tr><th>Domain</th><th class="arm-col">Common ARM choice</th><th class="riscv-col">Common RISC-V choice</th></tr></thead>
+    <tbody>
+      <tr><td>Smartphones</td><td class="arm-col">Cortex-A / Apple &amp; Qualcomm custom cores — dominant</td><td class="riscv-col">Experimental (some companion/DSP cores)</td></tr>
+      <tr><td>Microcontrollers</td><td class="arm-col">STM32 (Cortex-M), Nordic nRF, huge existing ecosystem</td><td class="riscv-col">ESP32-C3/C6 (Espressif), GD32V, growing fast for cost-sensitive IoT</td></tr>
+      <tr><td>Servers/Cloud</td><td class="arm-col">AWS Graviton (Neoverse), Ampere Altra</td><td class="riscv-col">Early-stage (SiFive/Ventana chips, still niche)</td></tr>
+      <tr><td>Automotive / real-time</td><td class="arm-col">Cortex-R (ABS, engine control)</td><td class="riscv-col">Emerging vendor RISC-V real-time cores</td></tr>
+      <tr><td>Storage controllers</td><td class="arm-col">Cortex-R/M common historically</td><td class="riscv-col">Western Digital moved internal SSD/HDD controllers to RISC-V at scale</td></tr>
+      <tr><td>Education / research</td><td class="arm-col">Widely taught, but closed core internals</td><td class="riscv-col">Preferred for teaching computer architecture — open source cores you can read/modify</td></tr>
+      <tr><td>Custom accelerators / ASICs</td><td class="arm-col">Rare — licensing complexity</td><td class="riscv-col">Popular — free ISA + easy to bolt on custom instructions</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 13. PERF/POWER -->
+<section id="perfpower">
+  <h2><span class="num">13</span>Performance &amp; Power</h2>
+  <p>Performance and power efficiency are overwhelmingly a function of <strong>implementation</strong> (process node, microarchitecture depth, cache hierarchy) rather than the ISA itself. That said, some structural points matter:</p>
+  <ul>
+    <li><strong>Decode simplicity:</strong> RISC-V's small, regular base ISA can simplify decoder logic, which matters at very small/low-power cores. ARM's decoders are more complex (especially supporting AArch32 legacy modes) but heavily optimized after decades of engineering.</li>
+    <li><strong>Ecosystem maturity:</strong> ARM Cortex-A cores (e.g. Cortex-X4, Apple's cores) currently lead in raw per-core performance because of enormous R&amp;D investment over 15+ years. RISC-V high-performance cores (SiFive P870, Tenstorrent Ascalon) are newer and catching up.</li>
+    <li><strong>Code density:</strong> Both the "C" (RISC-V) and Thumb-2 (ARM) compressed encodings achieve similar ~25-30% code-size reduction versus their 32-bit-only baselines, which matters for instruction-cache efficiency and power.</li>
+    <li><strong>Vector/SIMD throughput:</strong> ARM SVE2 and RISC-V "V" extension use a similar vector-length-agnostic philosophy, letting the same binary run efficiently on implementations with different vector register widths.</li>
+    <li><strong>Custom silicon advantage:</strong> RISC-V's open extension space lets designers add domain-specific instructions (e.g., ML accelerators) without licensing negotiations — a growing reason companies (Google, Meta, NVIDIA for management cores) are adopting it for internal chips.</li>
+  </ul>
+</section>
+
+<!-- 14. CONCLUSION -->
+<section id="conclusion">
+  <h2><span class="num">14</span>Conclusion &amp; Choosing Between Them</h2>
+  <div class="grid2">
+    <div class="card arm">
+      <h3 class="arm-h">Choose ARM Cortex when...</h3>
+      <ul>
+        <li>You need the largest existing ecosystem: vendor HALs, debug tools, RTOS ports, pre-certified safety packages.</li>
+        <li>Time-to-market matters more than royalty cost, and a proven, widely second-sourced core is important.</li>
+        <li>You need mature, standardized security (TrustZone) or virtualization already deployed at scale.</li>
+        <li>You're targeting smartphones, most commercial embedded products, or need the broadest compiler/OS support today.</li>
+      </ul>
+    </div>
+    <div class="card riscv">
+      <h3 class="riscv-h">Choose RISC-V when...</h3>
+      <ul>
+        <li>You want to avoid per-unit ISA royalties, especially at high volume.</li>
+        <li>You need custom instructions for a domain-specific accelerator.</li>
+        <li>You value being able to inspect, modify, or fully open-source the core (research, education, transparency/security auditing).</li>
+        <li>You're building cost-sensitive IoT/MCU products where the ecosystem (Espressif, GigaDevice, etc.) has already matured enough.</li>
+      </ul>
+    </div>
+  </div>
+  <p style="margin-top:24px;">
+    In practice, the two are converging in capability: both offer compressed encodings, vector-length-agnostic SIMD, virtualization, and rich privilege models. The real decision usually comes down to
+    <strong>ecosystem maturity and licensing economics</strong> rather than raw technical merit — RISC-V is winning where openness and customization matter most, while ARM continues to dominate where a mature, pre-validated, broadly-supported platform is the priority.
+  </p>
+  <p><a href="#top" class="back">↑ back to top</a></p>
+</section>
+
+</main>
+
+<footer>
+  Compiled as an educational/technical reference for architecture research. Instruction encodings, register names, and code snippets are illustrative and simplified for clarity — always consult the official ARM Architecture Reference Manual and the RISC-V ISA Specification for authoritative details.
+</footer>
+
+</body>
+</html>
